@@ -179,8 +179,7 @@ def run_phase_a(output_dir="artifacts/phase-a"):
         writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
         for r in traces:
-            writer.writerow({**r, "targeted_selected_edge": json.dumps(r["targeted_selected_edge"]),
-                             "random_selected_edge": json.dumps(r["random_selected_edge"])})
+            writer.writerow({key: (json.dumps(r[key]) if key in ("targeted_selected_edge", "random_selected_edge") else r[key]) for key in fields})
     (out / "phase_a_diagnostics.json").write_text(json.dumps(diagnostics, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     if len(traces) != 90:
