@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from sno_sri.api import app
-from sno_sri.prometheus import parse_exposition
+from sno_sri.prometheus import parse_exposition, discover_targets, discover_metric_names
 from sno_sri.experiments import run_matched_budget_experiment
 
 def test_prometheus_parser_reads_samples_and_labels():
@@ -61,3 +61,48 @@ def test_sri_load_requires_explicit_vectors():
     with TestClient(app) as client:
         response=client.post("/v1/sri-load/analyze",json={"coupling":[[0,0],[0,0]],"local_overload":[0,0]})
     assert response.status_code==422
+
+def test_prometheus_target_discovery_is_bounded_and_sanitized(monkeypatch):
+    import sno_sri.prometheus as prom
+    monkeypatch.setattr(prom, "_get_json", lambda *a, **k: {
+        "activeTargets": [{
+            "scrapePool": "tomcat", "scrapeUrl": "http://10.0.0.4:9404/metrics",
+            "labels": {"job": "tomcat", "instance": "tomcat-1"},
+            "discoveredLabels": {"__address__": "10.0.0.4:9404"},
+            "health": "up", "lastScrape": "2026-12-27T10:00:00Z", "lastError": ""
+        }],
+        "droppedTargets": []
+    })
+    result = discover_targets("http://prometheus:9090")
+    assert result["active_count"] == 1
+    assert result["health_counts"] == {"up": 1}
+    assert result["targets"][0]["scrape_pool"] == "tomcat"
+    assert "scrape_url" not in result["targets"][0]
+    assert result["authority"] == "VIEW_ONLY"
+
+def test_prometheus_metric_name_discovery(monkeypatch):
+    import sno_sri.prometheus as prom
+    monkeypatch.setattr(prom, "_get_json", lambda *a, **k: {
+        "values": ["http_requests_total", "up"]
+    })
+    result = discover_metric_names("http://prometheus:9090")
+    assert result["metric_names"] == ["http_requests_total", "up"]
+    assert result["metric_count"] == 2
+    assert result["authority"] == "VIEW_ONLY"
+
+def test_prometheus_discovery_endpoints(monkeypatch):
+    import sno_sri.api as api
+    monkeypatch.setenv("PROMETHEUS_URL", "http://prometheus:9090")
+    monkeypatch.setattr(api, "discover_targets", lambda url: {
+        "active_count": 2, "dropped_count": 0, "authority": "VIEW_ONLY"
+    })
+    monkeypatch.setattr(api, "discover_metric_names", lambda url: {
+        "metric_count": 3, "metric_names": ["up"], "authority": "VIEW_ONLY"
+    })
+    with TestClient(app) as client:
+        targets = client.get("/v1/telemetry/prometheus/targets")
+        metrics = client.get("/v1/telemetry/prometheus/metrics")
+    assert targets.status_code == 200
+    assert targets.json()["active_count"] == 2
+    assert metrics.status_code == 200
+    assert metrics.json()["metric_count"] == 3
