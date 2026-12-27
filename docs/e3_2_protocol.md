@@ -9,9 +9,9 @@ E3.2 is developed on `research/e3-2-ablation-generalization`, based on the E3.1 
 ## Training and evaluation
 - Training distribution: path, cycle and 4x4 grid; 120 graph repetitions per family by default.
 - Graph-level split: separate training and calibration graphs; test graphs generated from a disjoint seed stream.
-- In-distribution evaluation: path, cycle, grid (16 nodes).
-- Topology out-of-distribution: Erdos–Renyi, Watts–Strogatz and Barabasi–Albert (16 nodes).
-- Scale out-of-distribution: the same three random graph families at 24 nodes.
+- In-distribution evaluation: path, cycle, grid (16 nodes), sampled using the same graph generator and independent Uniform(0.5, 1.5) edge-weight law as E3.1 training.
+- Topology out-of-distribution: Erdos–Renyi, Watts–Strogatz and Barabasi–Albert (16 nodes), with the training edge-weight law held fixed.
+- Scale out-of-distribution: the same three random graph families at 24 nodes, again holding the edge-weight law fixed.
 - Default evaluation: 80 independent graphs per stratum (720 total).
 - All variants receive the same graph, visible-node set, random comparator edge and equal intervention budget within each replicate.
 - Candidate selection sees only the induced visible subgraph; full-graph energy is evaluator-only.
@@ -37,3 +37,7 @@ Primary: paired variant-minus-random relative full-energy reduction, reported by
 
 ## Limitations
 All graphs are synthetic, connected, undirected and scored by the same linear-diffusion Laplacian energy model. The test suite does not validate directed dependencies, real service telemetry, nonstationarity, operational costs, actuation safety or independent replication. Calibration is empirical and must not be described as a safety guarantee.
+
+
+## Distribution-matching correction
+The first CI artifact exposed a protocol mismatch: its nominal in-distribution path/cycle/grid evaluation graphs were unweighted, while the E3.1 training generator uses independent Uniform(0.5, 1.5) edge weights. Those initial results are superseded and must not be interpreted. The corrected implementation uses the exact E3.1 generator for the in-distribution strata and applies the same edge-weight law to all topology/scale-OOD graphs. The report also records each variant's calibration radius.
