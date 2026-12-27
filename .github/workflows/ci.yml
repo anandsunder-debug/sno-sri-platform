@@ -1,7 +1,7 @@
 name: SNO-SRI CI
 on:
   push:
-    branches: [main]
+    branches: [main, research/e3-2-ablation-generalization]
   pull_request:
     branches: [main, research/e3-1-adaptive-abstention]
   workflow_dispatch:
