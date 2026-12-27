@@ -23,8 +23,8 @@ def test_e3_6_comparator_is_view_limited_and_reproducible():
     a = run_e3_6(test_repetitions=30, seed=20261236)
     b = run_e3_6(test_repetitions=30, seed=20261236)
     assert a["report_sha256"] == b["report_sha256"]
-    assert a["training_graph_count"] == 72
-    assert a["calibration_graph_count"] == 18
+    assert a["training_graph_count"] == 192
+    assert a["calibration_graph_count"] == 48
     assert "sri_adaptive_abstaining" in a["protocol"]["policies"]
     assert set(a["strata"]) == {
         "path", "cycle", "grid", "erdos_renyi", "watts_strogatz", "barabasi_albert"
