@@ -69,5 +69,7 @@ def create_topology_snapshot(service_ids, edges, *, source, provenance, version=
         "authority": "VIEW_ONLY",
         "dependency_validation": "EXPLICITLY_SUPPLIED_NOT_INFERRED",
     }
-    digest = hashlib.sha256(_canonical_json(body).encode("utf-8")).hexdigest()
+    # created_at is wall-clock metadata; excluding it keeps the digest deterministic.
+    hashed = {k: v for k, v in body.items() if k != "created_at"}
+    digest = hashlib.sha256(_canonical_json(hashed).encode("utf-8")).hexdigest()
     return {**body, "snapshot_sha256": digest, "snapshot_id": "sha256:" + digest}
