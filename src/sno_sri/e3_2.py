@@ -48,9 +48,17 @@ def _graph_for_stratum(name, seed):
             raise ContractError("grid stratum requires a square node count")
         graph = nx.convert_node_labels_to_integers(nx.grid_2d_graph(side, side))
     elif family == "erdos_renyi":
-        graph = nx.connected_watts_strogatz_graph(n, 4, 0.0, seed=s) if n <= 4 else None
-        if graph is None:
-            graph = nx.connected_gnp_random_graph(n, 0.22, seed=s)
+        graph = nx.gnp_random_graph(n, 0.22, seed=s)
+        # Condition on connectedness by adding the minimum number of bridges
+        # between disconnected components; preserve the sampled ER edges.
+        bridge_rng = np.random.default_rng(s + 1)
+        components = [sorted(part) for part in nx.connected_components(graph)]
+        while len(components) > 1:
+            left = components.pop(0)
+            right = components.pop(0)
+            graph.add_edge(left[int(bridge_rng.integers(len(left)))],
+                           right[int(bridge_rng.integers(len(right)))])
+            components = [sorted(part) for part in nx.connected_components(graph)]
     elif family == "watts_strogatz":
         graph = nx.connected_watts_strogatz_graph(n, 4, 0.25, tries=100, seed=s)
     elif family == "barabasi_albert":
