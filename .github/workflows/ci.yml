@@ -47,6 +47,15 @@ jobs:
           path: artifacts/e3-benchmark-report.json
           if-no-files-found: error
           retention-days: 90
+      - name: Execute E3.1 adaptive-abstention benchmark
+        run: python -m sno_sri.e3_1 --train-repetitions 120 --test-repetitions 200 --seed 20261228
+      - name: Upload E3.1 benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: e3.1-adaptive-benchmark
+          path: artifacts/e3.1-benchmark-report.json
+          if-no-files-found: error
+          retention-days: 90
       - name: Execute Phase A baseline reproduction and diagnostics
         run: python examples/run_phase_a_diagnostics.py
       - name: Upload Phase A diagnostic package
