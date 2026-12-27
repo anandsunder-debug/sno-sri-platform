@@ -43,10 +43,11 @@ Does the intervention-selection policy add value relative to established graph m
 - Maximum edge betweenness.
 - Maximum endpoint-degree sum.
 - Maximum local endpoint-energy proxy.
+- Learned SRI adaptive policy with graph-level calibration and explicit abstention, trained on the path/cycle/grid training distribution and evaluated on the same held-out cases as the graph-metric baselines.
 
 All structural scores are computed on the visible induced subgraph. The full-graph energy reduction is evaluator-only. Comparisons use matched graph, visible set and equal intervention budget, with paired bootstrap intervals reported separately for each graph family.
 
-This is a synthetic baseline comparison, not proof of superiority over all resilience methods. E3.6 should be extended with graph families, directed/multilayer models and scale regimes before broad claims.
+This is a synthetic baseline comparison, not proof of superiority over all resilience methods. The learned SRI policy is now included in the same E3.6 held-out cases; this direct comparison is necessary because an effective-resistance-only heuristic was strong in the initial baseline-only execution. E3.6 should be extended with graph families, directed/multilayer models and scale regimes before broad claims.
 
 ## E3.4 — Real infrastructure validation: blocked pending data
 
