@@ -4,8 +4,8 @@ from urllib.error import URLError, HTTPError
 from urllib.parse import urlencode
 import math, re, time, json
 
-_SAMPLE = re.compile(r'^(?P<name>[a-zA-Z_:][a-zA-Z0-9_:]*)(?:\\{(?P<labels>.*)\\})?\\s+(?P<value>\\S+)(?:\\s+\\d+)?$')
-_LABEL = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:\\\\.|[^"])*)"')
+_SAMPLE = re.compile(r'^(?P<name>[a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{(?P<labels>.*)\})?\s+(?P<value>\S+)(?:\s+\d+)?$')
+_LABEL = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:\\.|[^"])*)"')
 
 
 def _get_json(url, *, timeout_seconds=5.0):
