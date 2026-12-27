@@ -278,6 +278,18 @@ def run_e3_6(*, train_repetitions=80, test_repetitions=150, budget=.25, seed=202
                 "paired_bootstrap_95_ci": _ci(paired, seed+fi*100+policies.index(policy)),
                 "win_rate_vs_random": float(np.mean(paired>0)),
             }
+        strata[family]["pairwise_comparisons"] = {}
+        for i, policy_a in enumerate(policies):
+            for policy_b in policies[i+1:]:
+                va = np.asarray([r["outcomes"][policy_a]["relative_full_energy_reduction"] for r in fam])
+                vb = np.asarray([r["outcomes"][policy_b]["relative_full_energy_reduction"] for r in fam])
+                delta = va - vb
+                key = f"{policy_a}_minus_{policy_b}"
+                strata[family]["pairwise_comparisons"][key] = {
+                    "mean_paired_difference": float(delta.mean()),
+                    "paired_bootstrap_95_ci": _ci(delta, seed+fi*1000+i*31+policies.index(policy_b)),
+                    "win_rate": float(np.mean(delta>0)),
+                }
     payload = {"protocol": {
         "id": "sno-sri.e3.6-comparative-graph-baselines.v1",
         "families": ["path", "cycle", "grid", "erdos_renyi", "watts_strogatz", "barabasi_albert"],
