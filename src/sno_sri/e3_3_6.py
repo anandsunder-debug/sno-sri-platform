@@ -283,8 +283,12 @@ def run_e3_6(*, train_repetitions=80, test_repetitions=150, budget=.25, seed=202
             for policy_b in policies[i+1:]:
                 va = np.asarray([r["outcomes"][policy_a]["relative_full_energy_reduction"] for r in fam])
                 vb = np.asarray([r["outcomes"][policy_b]["relative_full_energy_reduction"] for r in fam])
-                delta = va - vb
-                key = f"{policy_a}_minus_{policy_b}"
+                if policy_b == "sri_adaptive_abstaining":
+                    delta = vb - va
+                    key = f"{policy_b}_minus_{policy_a}"
+                else:
+                    delta = va - vb
+                    key = f"{policy_a}_minus_{policy_b}"
                 strata[family]["pairwise_comparisons"][key] = {
                     "mean_paired_difference": float(delta.mean()),
                     "paired_bootstrap_95_ci": _ci(delta, seed+fi*1000+i*31+policies.index(policy_b)),
