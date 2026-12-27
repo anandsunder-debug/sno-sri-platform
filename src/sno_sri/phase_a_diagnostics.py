@@ -176,7 +176,7 @@ def run_phase_a(output_dir="artifacts/phase-a"):
         fields = ["family", "replicate", "replicate_seed", "targeted_selected_edge",
                   "random_selected_edge", "targeted_selection_score", "targeted_full_energy_reduction",
                   "random_full_energy_reduction", "paired_target_minus_random", "intervention_budget_each"]
-        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
         for r in traces:
             writer.writerow({**r, "targeted_selected_edge": json.dumps(r["targeted_selected_edge"]),
