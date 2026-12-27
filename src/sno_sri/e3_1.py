@@ -76,6 +76,7 @@ def _fit_ensemble(X, y, seed, members=9, ridge=1e-5):
     scale = X.std(axis=0)
     scale[scale < 1e-12] = 1.0
     Z = (X - mean) / scale
+    Z[:, 0] = 1.0  # retain an explicit intercept after standardization
     rng = np.random.default_rng(seed)
     models = []
     for _ in range(members):
@@ -90,6 +91,7 @@ def _fit_ensemble(X, y, seed, members=9, ridge=1e-5):
 
 def _predict(model, X):
     Z = (X - model["mean"]) / model["scale"]
+    Z[:, 0] = 1.0
     pred = Z @ model["models"].T
     return pred.mean(axis=1), pred.std(axis=1, ddof=1)
 
