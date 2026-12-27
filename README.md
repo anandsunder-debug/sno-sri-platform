@@ -1,20 +1,55 @@
-# SNO–SRI Platform
+# SNO–SRI Platform — research implementation v0.1.0
 
-Research implementation v0.1.0 of the unified SNO, directed SRIload, adaptive-blindness, and evidence-governance architecture.
+A first executable foundation based on the supplied unified architecture and papers:
 
-## Scope and limitations
+- **SRIload (directed load case):** directed coupling matrix, propagated load, per-service harm, aggregate SRIload and smallest-singular-value stability margin.
+- **Adaptive blindness (symmetric graph model):** Laplacian pseudoinverse node energies, visible-energy coverage, partial-view SRI, exact single-edge rank-one update and coverage-change criterion.
+- **SNO formal-v1 primitives:** declared observer frame, disjoint calibration/evaluation pair supports, PSEv1/PSv1, LGDv1, LGDiscv1, and multiplicative SOv1 with fail-closed missing-component behavior.
+- **Evidence/governance:** canonical JSON SHA-256 receipts, explicit evidence stage, read-only analysis API, and abstention when mandatory evidence is absent.
 
-- Directed SRIload and symmetric Laplacian adaptive-blindness are separate mathematical models.
-- SNO metrics are frame-relative measurement contracts, not proof of latent truth or intervention safety.
-- Missing or invalid required evidence fails closed.
-- This version is analysis-only; production telemetry ingestion and automated actuation are not enabled.
-- The implementation is a research reference, not a validated production control system.
+## Important mathematical boundaries
 
-## Local setup
+The directed SRIload calculation and symmetric Laplacian adaptive-blindness theorem are **different models**. The latter's monotonicity and rank-one proofs do not transfer to directed, nonlinear, overloaded or time-varying systems. SNO is a frame-relative measurement contract, not a proof of latent truth or intervention safety. The platform defaults to `VIEW_ONLY`; it does not perform production changes.
+
+The SRIload model specifies `J_ij = alpha * min(1, C_ij)`, `g = (I - J^T)^-1 e`, `h_k = min(1,g_k)b_k`, `SRIload = 1 - mean(h)`, and `SRI_sigma = sigma_min(I-J)`. The source diagram mentions overload, retry factor and loss `q` but does not fully specify the mapping from those fields to `e`. This implementation therefore requires an explicit external `e` vector and does not silently invent that mapping. The `retry_factor` and `loss_q` can be carried as metadata until a versioned load contract defines their operational use.
+
+## Quick start
 
 ```bash
 python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# Linux/macOS: source .venv/bin/activate
 pip install -e '.[test]'
 pytest -q
 uvicorn sno_sri.api:app --reload
 ```
+
+Open `http://127.0.0.1:8000/docs` for the read-only API.
+
+## Demo
+
+```bash
+python examples/run_demo.py
+```
+
+## Initial API
+
+- `GET /health`
+- `POST /v1/sri-load/analyze`
+- `POST /v1/adaptive-blindness/analyze`
+- `POST /v1/adaptive-blindness/upgrade`
+- `POST /v1/evidence/receipt`
+
+All numeric arrays are validated for shape, finiteness and domain. Missing or invalid required inputs raise a contract error; no imputation or complete-case deletion is performed.
+
+## Roadmap
+
+1. Add ingestion adapters (Prometheus/OpenTelemetry) with explicit missingness and sampling metadata.
+2. Add topology snapshots and immutable frame/metric contracts.
+3. Add matched destructive controls, random-spending controls, split/seed firewalls and replayable experiment manifests.
+4. Add dashboard and alerting surfaces as view-only observers.
+5. Only after independent validation, specify a separately authorized intervention contract. No automatic steering is included in v0.1.
+
+## Evidence status
+
+This repository is an initial reference implementation. Its tests can establish software conformance for implemented functions (E1); synthetic demos are bounded internal demonstrations (E2). It does not establish E3 benchmark validity, E4 independent replication, or E5 causal mechanism.
