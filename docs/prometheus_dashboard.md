@@ -40,6 +40,22 @@ scrape_configs:
 
 For Java/Tomcat, IBM ITX, EKS or other middleware, configure the appropriate existing exporter/instrumentation and expose its metrics endpoint to Prometheus. Do not assume a metric name or label set until verified in Prometheus.
 
+## Read-only discovery endpoints
+
+The platform exposes two additional inventory endpoints:
+
+- `GET /v1/telemetry/prometheus/targets` — lists active and dropped scrape targets, scrape-pool names, target labels, health, last-scrape time and last error. The scrape URL is reduced to its host to avoid returning full paths or credentials.
+- `GET /v1/telemetry/prometheus/metrics` — lists metric names reported by Prometheus.
+
+These endpoints are discovery aids, not service-topology inference. Target labels and metric names do not establish dependency direction, units, ownership, or semantic meaning. Validate those separately before creating a topology snapshot or any SRIload inputs. Both endpoints are read-only and bounded; they do not change Prometheus configuration or scrape targets.
+
+Example calls:
+
+```bash
+curl http://127.0.0.1:8000/v1/telemetry/prometheus/targets
+curl http://127.0.0.1:8000/v1/telemetry/prometheus/metrics
+```
+
 ## SRIload mapping boundary
 
 Prometheus observations do not uniquely determine the SRIload inputs. The current directed model requires:
