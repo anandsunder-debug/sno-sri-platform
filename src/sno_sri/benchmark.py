@@ -84,15 +84,17 @@ def run_e3_benchmark(*, repetitions=30, budget=0.25, seed=20261227,
         rng = np.random.default_rng(family_seed)
         family_rows = []
         for rep in range(repetitions):
-            W, edges = _graph(family, rng)
+            replicate_seed = int(rng.integers(0, 2**32 - 1))
+            replicate_rng = np.random.default_rng(replicate_seed)
+            W, edges = _graph(family, replicate_rng)
             n = W.shape[0]
             visible_count = max(1, min(n - 1, int(round(n * visibility_fraction))))
-            visible = sorted(rng.choice(n, size=visible_count, replace=False).tolist())
+            visible = sorted(replicate_rng.choice(n, size=visible_count, replace=False).tolist())
             base = graph_energy(W, visible_nodes=visible)
             node_energy = np.asarray(base["node_energy"])
             visible_set = set(visible)
             targeted = max(edges, key=lambda e: (sum(node_energy[k] for k in e if k in visible_set), -e[0], -e[1]))
-            random_edge = edges[int(rng.integers(0, len(edges)))]
+            random_edge = edges[int(replicate_rng.integers(0, len(edges)))]
 
             outcomes = {}
             for arm, edge in (("no_spend", None), ("targeted_equal_budget", targeted),
@@ -118,7 +120,7 @@ def run_e3_benchmark(*, repetitions=30, budget=0.25, seed=20261227,
                 }
             row = {
                 "family": family, "replicate": rep,
-                "seed_state": family_seed.generate_state(1).tolist(),
+                "replicate_seed": replicate_seed,
                 "visible_nodes": visible,
                 "eligible_edge_count": len(edges),
                 "arms": outcomes,
