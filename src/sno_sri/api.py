@@ -7,7 +7,7 @@ from .sri_load import analyze_sri_load
 from .adaptive_blindness import graph_energy, edge_upgrade
 from .evidence import create_receipt
 from .errors import ContractError
-from .prometheus import scrape_prometheus, query_prometheus
+from .prometheus import scrape_prometheus, query_prometheus, discover_targets, discover_metric_names
 from .experiments import run_matched_budget_experiment
 
 app=FastAPI(title="SNO-SRI Research Platform",version="0.2.0",description="Read-only research analysis. No production actuation.")
@@ -84,6 +84,26 @@ def prometheus_snapshot():
         raise HTTPException(503,"PROMETHEUS_URL is not configured")
     try:
         return scrape_prometheus(url)
+    except (ValueError,RuntimeError) as exc:
+        raise HTTPException(502,str(exc)) from exc
+
+@app.get("/v1/telemetry/prometheus/targets")
+def prometheus_targets():
+    url=os.getenv("PROMETHEUS_URL")
+    if not url:
+        raise HTTPException(503,"PROMETHEUS_URL is not configured")
+    try:
+        return discover_targets(url)
+    except (ValueError,RuntimeError) as exc:
+        raise HTTPException(502,str(exc)) from exc
+
+@app.get("/v1/telemetry/prometheus/metrics")
+def prometheus_metric_names():
+    url=os.getenv("PROMETHEUS_URL")
+    if not url:
+        raise HTTPException(503,"PROMETHEUS_URL is not configured")
+    try:
+        return discover_metric_names(url)
     except (ValueError,RuntimeError) as exc:
         raise HTTPException(502,str(exc)) from exc
 
