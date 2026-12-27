@@ -4,7 +4,7 @@ from urllib.error import URLError, HTTPError
 from urllib.parse import urlencode
 import math, re, time, json
 
-_SAMPLE = re.compile(r'^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\\{([^}]*)\\})?\\s+([-+]?(?:\\d+(?:[.]\\d*)?|[.]\\d+)(?:[eE][-+]?\\d+)?|NaN|[+-]?Inf)(?:\\s+\\d+)?$')
+_SAMPLE = re.compile(r'^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+([-+]?(?:\d+(?:[.]\d*)?|[.]\d+)(?:[eE][-+]?\d+)?|NaN|[+-]?Inf)(?:\s+\d+)?$')
 
 def _get_json(url, *, timeout_seconds=5.0):
     req = Request(url, headers={"Accept": "application/json"})
@@ -34,8 +34,8 @@ def parse_exposition(text):
             raise ValueError(f"nonfinite Prometheus sample at line {line_no}")
         labels={}
         if m.group(2):
-            for item in re.findall(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:\\\\.|[^"])*)"',m.group(2)):
-                labels[item[0]]=item[1].replace(r'\\"','"').replace(r'\\\\','\\')
+            for item in re.findall(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:\\.|[^"])*)"',m.group(2)):
+                labels[item[0]]=item[1].replace(r'\"','"').replace('\\\\','\\')
         samples.append({"name":m.group(1),"labels":labels,"value":value})
     return samples
 
