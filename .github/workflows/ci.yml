@@ -56,7 +56,7 @@ jobs:
           path: artifacts/e3.1-benchmark-report.json
           if-no-files-found: error
           retention-days: 90
-      - name: Execute E3.2 ablation/generalization smoke benchmark
+      - name: Execute full E3.2 ablation/generalization benchmark
         run: python -m sno_sri.e3_2 --train-repetitions 120 --test-repetitions 80 --seed 20261229
       - name: Upload E3.2 benchmark report
         uses: actions/upload-artifact@v4
