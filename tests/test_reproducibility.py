@@ -20,7 +20,7 @@ def test_numeric_tree_uses_explicit_tolerance_and_exact_discrete_values():
     )
     assert result["numeric_values_compared"] == 1
     assert result["max_absolute_error"] == pytest.approx(1e-13)
-    with pytest.raises(AssertionError, match="discrete mismatch"):
+    with pytest.raises(AssertionError, match="integer mismatch"):
         compare_numeric_tree({"selection": [1, 4]}, {"selection": [1, 5]})
 
 
