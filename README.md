@@ -68,3 +68,8 @@ The latest verified CI result is recorded in [`docs/test-results.md`](docs/test-
 ## E3–E5 evidence advancement
 
 The repository now defines benchmark-validation (E3), independent-replication (E4), and causal-mechanism (E5) protocols in [`docs/evidence_ladder.md`](docs/evidence_ladder.md). A fail-closed completeness checker is exposed at `POST /v1/evidence/gate`. It never awards an evidence stage: complete submissions remain pending external scientific review. Current empirical status remains E1 software conformance and E2 synthetic internal demonstrations; E3–E5 are not yet established.
+
+
+## E3 candidate benchmark
+
+A reproducible three-family synthetic benchmark is available through `POST /v1/benchmarks/e3/run` or `python examples/run_e3_benchmark.py`. CI runs 30 replicates per family and uploads the JSON report as the `e3-benchmark-report` artifact. The benchmark compares no-spend, visibility-aware targeted equal-budget, and random equal-budget arms, reporting paired differences and bootstrap intervals. This is a synthetic candidate benchmark pending review, not an E3 validation claim; see [`docs/evidence_ladder.md`](docs/evidence_ladder.md).
