@@ -14,7 +14,7 @@ import networkx as nx
 import numpy as np
 
 from .adaptive_blindness import graph_energy
-from .benchmark import _sha
+from .benchmark import _graph, _sha
 from .e3_1 import _dataset, _fit_ensemble, _predict, _features
 from .errors import ContractError
 
@@ -37,6 +37,12 @@ def _graph_for_stratum(name, seed):
     else:
         family, n = name, 16
     rng = np.random.default_rng(seed)
+    if family in ("path", "cycle", "grid"):
+        if n != 16:
+            raise ContractError("in-distribution path/cycle/grid strata are fixed at 16 nodes")
+        # Match E3.1 training exactly: fixed topology with independent
+        # Uniform(0.5, 1.5) edge weights.
+        return _graph(family, rng)[0]
     s = int(rng.integers(0, 2**31 - 1))
     if family == "path":
         graph = nx.path_graph(n)
@@ -65,7 +71,14 @@ def _graph_for_stratum(name, seed):
         graph = nx.barabasi_albert_graph(n, 2, seed=s)
     else:
         raise ContractError(f"unknown evaluation stratum: {name}")
-    return nx.to_numpy_array(graph, nodelist=range(n), dtype=float)
+    # Keep the training edge-weight law fixed while changing only topology
+    # and/or graph size: independent Uniform(0.5, 1.5) weights.
+    W = nx.to_numpy_array(graph, nodelist=range(n), dtype=float)
+    for u, v in zip(*np.triu_indices(n, 1)):
+        if W[u, v] > 0:
+            weight = float(rng.uniform(0.5, 1.5))
+            W[u, v] = W[v, u] = weight
+    return W
 
 
 def _bootstrap_ci(values, seed, draws=2000):
