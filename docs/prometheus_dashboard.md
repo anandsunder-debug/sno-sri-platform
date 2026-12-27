@@ -106,3 +106,6 @@ Prometheus target and metric discovery are not accepted as proof of dependency
 direction. Populate edges only from an explicitly reviewed/attested source. The
 endpoint remains `VIEW_ONLY`; it does not trigger SRIload analysis or production
 changes.
+
+
+Snapshot digest note: `created_at` is receipt-generation metadata and is excluded from the SHA-256 content digest. `observed_at`, topology, schema version, source and provenance remain digest inputs. This allows identical observations and provenance to reproduce the same content identifier while retaining each response's own creation timestamp.
