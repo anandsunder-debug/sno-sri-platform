@@ -57,7 +57,7 @@ def compare_numeric_tree(reference, candidate, *, abs_tol=ABS_TOL, rel_tol=REL_T
         if isinstance(a, (int, float)) and isinstance(b, (int, float)):
             if isinstance(a, int) and isinstance(b, int):
                 if a != b:
-                    raise AssertionError(f"integer mismatch at {path}: {a} != {b}")
+                    raise AssertionError(f"discrete mismatch at {path}: {a} != {b}")
                 return
             af, bf = float(a), float(b)
             if not math.isfinite(af) or not math.isfinite(bf):
