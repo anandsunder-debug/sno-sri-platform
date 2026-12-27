@@ -53,3 +53,8 @@ All numeric arrays are validated for shape, finiteness and domain. Missing or in
 ## Evidence status
 
 This repository is an initial reference implementation. Its tests can establish software conformance for implemented functions (E1); synthetic demos are bounded internal demonstrations (E2). It does not establish E3 benchmark validity, E4 independent replication, or E5 causal mechanism.
+
+
+## Prometheus CI regression coverage
+
+GitHub Actions runs a Prometheus service container and exercises the live HTTP API, custom instant-vector queries, and parser regression fixtures on every main-branch push and pull request.
