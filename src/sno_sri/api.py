@@ -10,6 +10,7 @@ from .errors import ContractError
 from .prometheus import scrape_prometheus, query_prometheus, discover_targets, discover_metric_names
 from .experiments import run_matched_budget_experiment
 from .topology import create_topology_snapshot
+from .evidence_gates import evaluate_evidence_gate
 
 app=FastAPI(title="SNO-SRI Research Platform",version="0.2.0",description="Read-only research analysis. No production actuation.")
 
@@ -26,6 +27,10 @@ class BlindnessRequest(BaseModel):
     sigma:float=1.0
     visible_nodes:list[int]
     stability_factor:float=1.0
+
+class EvidenceGateRequest(BaseModel):
+    stage:str
+    package:dict[str,Any]
 
 class ReceiptRequest(BaseModel):
     payload:dict[str,Any]
@@ -76,6 +81,13 @@ def blindness(req:BlindnessRequest):
 def upgrade(req:UpgradeRequest):
     try:
         return edge_upgrade(req.weights,req.a,req.b,req.delta,sigma=req.sigma,visible_nodes=req.visible_nodes)
+    except ContractError as exc:
+        raise HTTPException(422,str(exc)) from exc
+
+@app.post("/v1/evidence/gate")
+def evidence_gate(req:EvidenceGateRequest):
+    try:
+        return evaluate_evidence_gate(req.stage,req.package)
     except ContractError as exc:
         raise HTTPException(422,str(exc)) from exc
 
