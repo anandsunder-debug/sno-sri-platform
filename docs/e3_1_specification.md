@@ -4,7 +4,7 @@
 Implementation candidate. Synthetic undirected graph evaluation only. No production actuation.
 
 ## Baseline preservation
-The E3 v1 benchmark implementation and historical report hashes are unchanged. E3.1 lives in a separate module and is developed on `research/e3-1-adaptive-abstention`.
+The E3 v1 benchmark implementation and historical report hashes are unchanged. Frozen baseline main commit: `6d07acd4a4b8a1ccbc9fe7ee49728915b079f1b1`; successful CI run #71: `52122404442`. Archived baseline artifact digests: E3 report `sha256:f8f699028bf53299230c67088580de697e445b715bd042322d6f86577181af1e`; Phase A diagnostics `sha256:5900035dd53fe6005b1ec9cd6ece5a33248d89aa408db4027da9d921a187b6af`. E3.1 lives in a separate module and is developed on `research/e3-1-adaptive-abstention`.
 
 ## Policy comparison
 Four policies are evaluated on the same held-out graph instances: no spend, random equal-budget, frozen E3 visible-endpoint targeted heuristic, and adaptive abstaining selection.
@@ -25,7 +25,7 @@ Paired adaptive minus random full-energy reduction, reported by topology with a 
 python -m sno_sri.e3_1 --train-repetitions 120 --test-repetitions 200 --seed 20261228
 ```
 
-The 120/200 configuration produces 360 training graphs, 72 calibration graphs and 600 held-out evaluation graphs. CI smoke tests use 30 training and 30 test graphs per family.
+The 120/200 configuration produces 360 development graphs (288 model-training and 72 graph-level calibration graphs) plus 600 held-out evaluation graphs. CI smoke tests use 30 training and 30 test graphs per family.
 
 ## Limitations
 The graph families are synthetic, undirected, and fixed at 16 nodes. The energy outcome is defined by the existing linear-diffusion Laplacian model. This experiment does not establish production generalization, independent replication, causal mechanism, directed-service applicability, or production actuation safety.
