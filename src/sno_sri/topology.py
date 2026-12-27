@@ -54,7 +54,7 @@ def create_topology_snapshot(service_ids, edges, *, source, provenance, version=
         "schema": "sno-sri.topology-snapshot",
         "schema_version": version,
         "created_at": created_at or now,
-        "observed_at": observed_at or now,
+        "observed_at": observed_at,
         "source": source,
         "provenance": provenance,
         "service_ids": graph["service_ids"],
