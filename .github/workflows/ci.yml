@@ -1,9 +1,9 @@
 name: SNO-SRI CI
 on:
   push:
-    branches: [main]
+    branches: [main, research/e3-2-ablation-generalization, research/e3-3-7-validation-suite]
   pull_request:
-    branches: [main]
+    branches: [main, research/e3-1-adaptive-abstention]
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,6 +45,42 @@ jobs:
         with:
           name: e3-benchmark-report
           path: artifacts/e3-benchmark-report.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Execute E3.1 adaptive-abstention benchmark
+        run: python -m sno_sri.e3_1 --train-repetitions 120 --test-repetitions 200 --seed 20261228
+      - name: Upload E3.1 benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: e3.1-adaptive-benchmark
+          path: artifacts/e3.1-benchmark-report.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Execute full E3.2 ablation/generalization benchmark
+        run: python -m sno_sri.e3_2 --train-repetitions 120 --test-repetitions 80 --seed 20261229
+      - name: Upload E3.2 benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: e3.2-ablation-generalization
+          path: artifacts/e3.2-ablation-generalization-report.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Execute E3.3 calibration and selective-risk study
+        run: python -m sno_sri.e3_3_6 --study e3.3 --train-repetitions 80 --test-repetitions 100 --seed 20261230
+      - name: Upload E3.3 selective-risk report
+        uses: actions/upload-artifact@v4
+        with:
+          name: e3.3-selective-risk
+          path: artifacts/e3.3-selective-risk-report.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Execute E3.6 comparative graph-baseline study
+        run: python -m sno_sri.e3_3_6 --study e3.6 --test-repetitions 150 --seed 20261236
+      - name: Upload E3.6 comparative-baselines report
+        uses: actions/upload-artifact@v4
+        with:
+          name: e3.6-comparative-baselines
+          path: artifacts/e3.6-comparative-baselines-report.json
           if-no-files-found: error
           retention-days: 90
       - name: Execute Phase A baseline reproduction and diagnostics
