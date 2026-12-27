@@ -33,9 +33,8 @@ def test_matched_budget_reproducible_for_same_seed():
     assert [r["edge"] for r in a["rows"]]==[r["edge"] for r in b["rows"]]
 
 def test_live_prometheus_telemetry_api():
-    url=os.getenv("PROMETHEUS_URL")
-    if not url:
-        pytest.skip("PROMETHEUS_URL is not configured; live CI service supplies it")
+    if not os.getenv("PROMETHEUS_URL"):
+        pytest.skip("PROMETHEUS_URL is not configured")
     with TestClient(app) as client:
         response=client.get("/v1/telemetry/prometheus")
     assert response.status_code==200, response.text
@@ -45,3 +44,20 @@ def test_live_prometheus_telemetry_api():
     assert isinstance(payload["sample_count"],int)
     assert payload["sample_count"]==len(payload["samples"])
     assert payload["authority"]=="VIEW_ONLY"
+
+def test_live_prometheus_custom_metric_query():
+    if not os.getenv("PROMETHEUS_URL"):
+        pytest.skip("PROMETHEUS_URL is not configured")
+    with TestClient(app) as client:
+        response=client.post("/v1/telemetry/prometheus/query",json={"queries":["up","prometheus_tsdb_head_samples_appended_total"]})
+    assert response.status_code==200, response.text
+    payload=response.json()
+    assert len(payload["results"])==2
+    assert payload["results"][0]["query"]=="up"
+    assert payload["authority"]=="VIEW_ONLY"
+    assert "NOT_INFERRED" in payload["sri_mapping"]
+
+def test_sri_load_requires_explicit_vectors():
+    with TestClient(app) as client:
+        response=client.post("/v1/sri-load/analyze",json={"coupling":[[0,0],[0,0]],"local_overload":[0,0]})
+    assert response.status_code==422
