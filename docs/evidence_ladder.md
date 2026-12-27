@@ -31,6 +31,51 @@ Benchmark specification, dataset/workload hashes, candidate and baseline result 
 
 E3 requires benchmark results, not merely successful unit tests or a complete metadata package. The benchmark must be independently reviewed for construct validity, baseline fairness, workload representativeness, statistical power and leakage.
 
+
+## Executable E3 candidate benchmark
+
+The repository now includes `src/sno_sri/benchmark.py`, exposed through
+`POST /v1/benchmarks/e3/run` and runnable in CI with:
+
+```bash
+python examples/run_e3_benchmark.py --repetitions 30 --seed 20261227
+```
+
+The current candidate benchmark evaluates three 16-node synthetic connected,
+undirected graph families: path, cycle and 4x4 grid. Each replicate samples
+positive edge weights from Uniform(0.5, 1.5), samples a visible-node subset,
+and compares three arms on the same generated graph:
+
+1. No-spend control.
+2. Visibility-aware targeted edge upgrade.
+3. Random equal-budget edge upgrade.
+
+The primary outcome is the paired difference in full-graph energy reduction
+(targeted minus random). The report also records visible-energy reduction,
+coverage change, algebraic-connectivity change, recovery-time-constant change,
+per-replicate seeds, edge selections, budget, protocol hash, dataset hash,
+result hash and execution environment. A paired percentile-bootstrap 95%
+interval is reported per family. The benchmark is deterministic for a fixed
+seed and protocol.
+
+CI now executes 30 replicates per family and uploads
+`e3-benchmark-report.json` as the `e3-benchmark-report` artifact for 90 days.
+The report is a synthetic benchmark artifact and remains
+`BENCHMARK_EXECUTED_PENDING_REVIEW`.
+
+### Limits of this benchmark
+
+The current graph families are deliberately simple synthetic structures. The
+benchmark does not include service workloads, queueing, directed coupling,
+nonlinear overload, time-varying failures, operational intervention costs or
+real middleware telemetry. The targeted policy is a visible-node-energy
+heuristic, not a validated SNO controller. Therefore, this benchmark is an
+executable candidate toward E3, not proof that E3 has been achieved. A reviewer
+must assess construct validity, baseline fairness, benchmark diversity,
+statistical power, held-out design and domain relevance. Independent external
+benchmark families and operationally meaningful workload traces remain future
+requirements.
+
 ## E4 — independent replication
 
 E4 asks whether a separate team can reproduce the stated scientific finding, not merely rerun the original code.
@@ -103,7 +148,7 @@ The API reports missing/invalid fields and whether the submission is structurall
 |---|---|
 | E1 automated software conformance | Demonstrated by CI |
 | E2 synthetic internal demonstrations | Implemented; limited |
-| E3 benchmark protocol | Specified; empirical benchmark not yet completed |
+| E3 benchmark runner | Implemented; CI execution and artifact review pending |
 | E3 package completeness gate | Implemented |
 | E4 independent replication protocol | Specified; no independent replication yet |
 | E4 package completeness gate | Implemented |
