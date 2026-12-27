@@ -191,7 +191,7 @@ def run_e3_2(*, train_repetitions=120, test_repetitions=80,
         full = np.asarray([r["variants"]["full"]["outcome"] for r in stratum_rows])
         summaries[stratum]["ablation_delta_vs_full"] = {
             name: {
-                "mean": float(np.mean([r["variants"][name]["outcome"] for r in stratum_rows]
+                "mean": float(np.mean(np.asarray([r["variants"][name]["outcome"] for r in stratum_rows])
                                       - full)),
                 "paired_bootstrap_95_ci": _bootstrap_ci(
                     np.asarray([r["variants"][name]["outcome"] for r in stratum_rows]) - full,
