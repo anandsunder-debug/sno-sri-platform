@@ -63,3 +63,8 @@ GitHub Actions runs a Prometheus service container and exercises the live HTTP A
 ## CI test record
 
 The latest verified CI result is recorded in [`docs/test-results.md`](docs/test-results.md): run #37 completed successfully with 24 passed tests and 2 non-failing warnings. See the [GitHub Actions run](https://github.com/anandsunder-debug/sno-sri-platform/actions/runs/52113770053) for the execution record.
+
+
+## E3–E5 evidence advancement
+
+The repository now defines benchmark-validation (E3), independent-replication (E4), and causal-mechanism (E5) protocols in [`docs/evidence_ladder.md`](docs/evidence_ladder.md). A fail-closed completeness checker is exposed at `POST /v1/evidence/gate`. It never awards an evidence stage: complete submissions remain pending external scientific review. Current empirical status remains E1 software conformance and E2 synthetic internal demonstrations; E3–E5 are not yet established.
