@@ -1,0 +1,19 @@
+{
+  "protocol_id": "sno_formal_metrics_v1_reference_contract",
+  "schema_version": "sno.formal_metrics.v1",
+  "claim_classification": "formal_metric_implementation_not_scientific_validity",
+  "missing_or_nonfinite_value_policy": "fail_closed",
+  "complete_case_deletion": false,
+  "imputation": false,
+  "pair_weighting": "uniform_over_preregistered_unordered_pairs",
+  "calibration_evaluation_pair_overlap": "must_equal_zero",
+  "evaluation_support_scale_fitting": "forbidden",
+  "thresholds": "external_to_score",
+  "topology": "external_binary_attestation_required_for_SO_v1",
+  "authority": "NO_AUTHORITY",
+  "limitations": [
+    "software semantics only; not scientific metric validation",
+    "frame-relative scores do not establish latent truth or intervention safety",
+    "Off-Manifold Energy is not implemented"
+  ]
+}
