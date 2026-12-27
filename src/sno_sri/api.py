@@ -9,6 +9,7 @@ from .evidence import create_receipt
 from .errors import ContractError
 from .prometheus import scrape_prometheus, query_prometheus, discover_targets, discover_metric_names
 from .experiments import run_matched_budget_experiment
+from .topology import create_topology_snapshot
 
 app=FastAPI(title="SNO-SRI Research Platform",version="0.2.0",description="Read-only research analysis. No production actuation.")
 
@@ -37,6 +38,14 @@ class UpgradeRequest(BlindnessRequest):
 
 class TelemetryQueryRequest(BaseModel):
     queries:list[str]
+
+class TopologySnapshotRequest(BaseModel):
+    service_ids:list[str]
+    edges:list[dict[str,Any]]
+    source:str
+    provenance:dict[str,Any]
+    schema_version:str="1.0.0"
+    observed_at:str|None=None
 
 class ExperimentRequest(BaseModel):
     weights:list[list[float]]
@@ -122,6 +131,14 @@ def prometheus_queries(req:TelemetryQueryRequest):
         raise HTTPException(502,str(exc)) from exc
     return {"source":"prometheus_http_api","results":results,"authority":"VIEW_ONLY",
             "sri_mapping":"NOT_INFERRED; supply versioned coupling, local_overload and propagated_input explicitly"}
+
+@app.post("/v1/topology/snapshots")
+def topology_snapshot(req:TopologySnapshotRequest):
+    try:
+        return create_topology_snapshot(req.service_ids,req.edges,source=req.source,
+            provenance=req.provenance,version=req.schema_version,observed_at=req.observed_at)
+    except ContractError as exc:
+        raise HTTPException(422,str(exc)) from exc
 
 @app.post("/v1/experiments/matched-budget")
 def matched_budget(req:ExperimentRequest):
