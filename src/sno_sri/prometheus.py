@@ -4,7 +4,9 @@ from urllib.error import URLError, HTTPError
 from urllib.parse import urlencode
 import math, re, time, json
 
-_SAMPLE = re.compile(r'^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+([-+]?(?:\d+(?:[.]\d*)?|[.]\d+)(?:[eE][-+]?\d+)?|NaN|[+-]?Inf)(?:\s+\d+)?$')
+_SAMPLE = re.compile(r'^(?P<name>[a-zA-Z_:][a-zA-Z0-9_:]*)(?:\\{(?P<labels>.*)\\})?\\s+(?P<value>\\S+)(?:\\s+\\d+)?$')
+_LABEL = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:\\\\.|[^"])*)"')
+
 
 def _get_json(url, *, timeout_seconds=5.0):
     req = Request(url, headers={"Accept": "application/json"})
@@ -23,21 +25,35 @@ def _base_url(base_url):
     return base_url.rstrip("/")
 
 def parse_exposition(text):
-    samples=[]
-    for line_no,line in enumerate(text.splitlines(),1):
-        line=line.strip()
-        if not line or line.startswith("#"): continue
-        m=_SAMPLE.match(line)
-        if not m: continue
-        value=float(m.group(3))
+    """Parse Prometheus text samples; reject non-finite numeric samples."""
+    if not isinstance(text, str):
+        raise TypeError("Prometheus exposition must be text")
+    samples = []
+    for line_no, raw_line in enumerate(text.splitlines(), 1):
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        match = _SAMPLE.match(line)
+        if not match:
+            continue
+        raw_value = match.group("value")
+        try:
+            value = float(raw_value)
+        except ValueError:
+            continue
         if not math.isfinite(value):
             raise ValueError(f"nonfinite Prometheus sample at line {line_no}")
-        labels={}
-        if m.group(2):
-            for item in re.findall(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:\\.|[^"])*)"',m.group(2)):
-                labels[item[0]]=item[1].replace(r'\"','"').replace('\\\\','\\')
-        samples.append({"name":m.group(1),"labels":labels,"value":value})
+        labels = {}
+        label_text = match.group("labels")
+        if label_text:
+            for label_match in _LABEL.finditer(label_text):
+                raw = label_match.group(2)
+                labels[label_match.group(1)] = (raw.replace(r'\\\\', r'\\')
+                                                     .replace(r'\\"', '"')
+                                                     .replace(r'\\n', "\\n"))
+        samples.append({"name": match.group("name"), "labels": labels, "value": value})
     return samples
+
 
 def query_prometheus(base_url, query, *, timeout_seconds=5.0, max_samples=20000):
     base = _base_url(base_url)
