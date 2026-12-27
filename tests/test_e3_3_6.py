@@ -33,3 +33,5 @@ def test_e3_6_comparator_is_view_limited_and_reproducible():
         assert "effective_resistance" in family
         assert "algebraic_connectivity" in family
         assert "edge_betweenness" in family
+        assert "pairwise_comparisons" in family
+        assert "sri_adaptive_abstaining_minus_effective_resistance" in family["pairwise_comparisons"]
