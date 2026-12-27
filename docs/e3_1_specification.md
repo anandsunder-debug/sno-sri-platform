@@ -25,7 +25,7 @@ Paired adaptive minus random full-energy reduction, reported by topology with a 
 python -m sno_sri.e3_1 --train-repetitions 120 --test-repetitions 200 --seed 20261228
 ```
 
-The 120/200 configuration produces 360 training graphs, 90 calibration graphs and 600 held-out evaluation graphs. CI smoke tests use 30 training and 30 test graphs per family.
+The 120/200 configuration produces 360 training graphs, 72 calibration graphs and 600 held-out evaluation graphs. CI smoke tests use 30 training and 30 test graphs per family.
 
 ## Limitations
 The graph families are synthetic, undirected, and fixed at 16 nodes. The energy outcome is defined by the existing linear-diffusion Laplacian model. This experiment does not establish production generalization, independent replication, causal mechanism, directed-service applicability, or production actuation safety.
