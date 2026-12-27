@@ -157,3 +157,95 @@ def test_topology_snapshot_requires_provenance():
             "edges": [{"caller": "api", "callee": "db", "capacity": 1}],
             "source": "manual-review", "provenance": {}})
     assert response.status_code == 422
+
+
+def _complete_e3_package():
+    digest = "a" * 64
+    return {
+        "benchmark_spec_sha256": digest, "dataset_sha256": digest,
+        "workload_sha256": digest, "candidate_results_sha256": digest,
+        "baseline_results_sha256": digest, "environment_sha256": digest,
+        "metrics": ["full_energy_reduction", "coverage"],
+        "benchmark_families": ["path", "cycle", "grid"],
+        "repetitions": 30, "held_out_evaluation": True,
+    }
+
+
+def test_e3_gate_reports_complete_package_but_does_not_award_stage():
+    with TestClient(app) as client:
+        response = client.post("/v1/evidence/gate", json={
+            "stage": "E3", "package": _complete_e3_package()})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["package_complete"] is True
+    assert result["stage_awarded"] is False
+    assert result["external_review_required"] is True
+
+
+def test_e3_gate_fails_closed_for_missing_and_invalid_benchmark_fields():
+    package = _complete_e3_package()
+    package["benchmark_families"] = ["path"]
+    package["repetitions"] = 5
+    package["dataset_sha256"] = "not-a-hash"
+    with TestClient(app) as client:
+        response = client.post("/v1/evidence/gate", json={
+            "stage": "E3", "package": package})
+    result = response.json()
+    assert response.status_code == 200
+    assert result["package_complete"] is False
+    assert {"benchmark_families", "repetitions", "dataset_sha256"}.issubset(
+        set(result["invalid_fields"]))
+
+
+def test_e4_gate_rejects_same_original_and_independent_implementer():
+    package = _complete_e3_package()
+    digest = "b" * 64
+    package.update({
+        "independent_implementer": "Researcher A",
+        "original_implementer": "researcher a",
+        "independent_code_sha256": digest,
+        "independent_dataset_sha256": digest,
+        "independent_report_sha256": digest,
+        "same_hypothesis": True,
+        "independently_collected_data": True,
+    })
+    with TestClient(app) as client:
+        response = client.post("/v1/evidence/gate", json={
+            "stage": "E4", "package": package})
+    assert response.status_code == 200
+    assert "independent_implementer" in response.json()["invalid_fields"]
+    assert response.json()["stage_awarded"] is False
+
+
+def test_e5_gate_rejects_production_scope_and_actuation():
+    package = _complete_e3_package()
+    digest = "c" * 64
+    package.update({
+        "independent_implementer": "Independent Lab",
+        "original_implementer": "Original Team",
+        "independent_code_sha256": digest,
+        "independent_dataset_sha256": digest,
+        "independent_report_sha256": digest,
+        "same_hypothesis": True,
+        "independently_collected_data": True,
+        "preregistration_sha256": digest,
+        "randomized_assignment": True,
+        "treatment_control_defined": True,
+        "primary_outcome_predefined": True,
+        "manipulation_check": True,
+        "negative_controls": True,
+        "falsification_tests": True,
+        "causal_estimand": "difference in mean outcome under assigned treatment",
+        "confounding_strategy": "randomization plus predeclared sensitivity analysis",
+        "evaluation_scope": "production",
+        "production_actuation": True,
+    })
+    with TestClient(app) as client:
+        response = client.post("/v1/evidence/gate", json={
+            "stage": "E5", "package": package})
+    assert response.status_code == 200
+    result = response.json()
+    assert result["package_complete"] is False
+    assert "evaluation_scope" in result["invalid_fields"]
+    assert "production_actuation" in result["invalid_fields"]
+    assert result["stage_awarded"] is False
