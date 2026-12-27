@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from sno_sri.e3_1 import choose_adaptive_action, run_e3_1_benchmark
+from sno_sri.e3_1 import choose_adaptive_action, run_e3_1_benchmark, _features
 
 
 def test_abstains_when_lower_bound_is_not_positive():
@@ -30,3 +30,23 @@ def test_e3_1_small_reproducible_smoke():
     assert sum(v["n"] for v in a["family_summaries"].values()) == 90
     assert set(a["family_summaries"]) == {"path", "cycle", "grid"}
     assert all(0 <= v["abstention_rate"] <= 1 for v in a["family_summaries"].values())
+
+def test_hidden_hidden_edge_cannot_change_observed_features():
+    W = np.array([[0, 1, 0, 0],
+                  [1, 0, 1, 0],
+                  [0, 1, 0, 1],
+                  [0, 0, 1, 0]], dtype=float)
+    changed = W.copy()
+    changed[2, 3] = changed[3, 2] = 9.0
+    visible = [0, 1]
+    a = _features(W, visible, (0, 1))
+    b = _features(changed, visible, (0, 1))
+    assert np.array_equal(a, b)
+
+
+def test_hidden_endpoint_candidate_is_rejected():
+    W = np.array([[0, 1, 0],
+                  [1, 0, 1],
+                  [0, 1, 0]], dtype=float)
+    with pytest.raises(Exception, match="both endpoints visible"):
+        _features(W, [0, 1], (1, 2))
