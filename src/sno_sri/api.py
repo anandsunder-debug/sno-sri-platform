@@ -35,7 +35,10 @@ class UpgradeRequest(BlindnessRequest):
     b:int
     delta:float
 
-class TelemetryQueryRequest(BaseModel):\n    queries:list[str]\n\nclass ExperimentRequest(BaseModel):
+class TelemetryQueryRequest(BaseModel):
+    queries:list[str]
+
+class ExperimentRequest(BaseModel):
     weights:list[list[float]]
     visible_nodes:list[int]
     budget:float=0.5
@@ -84,7 +87,23 @@ def prometheus_snapshot():
     except (ValueError,RuntimeError) as exc:
         raise HTTPException(502,str(exc)) from exc
 
-@app.post("/v1/telemetry/prometheus/query")\ndef prometheus_queries(req:TelemetryQueryRequest):\n    if not req.queries or len(req.queries)>20:\n        raise HTTPException(422,"queries must contain between 1 and 20 PromQL expressions")\n    url=os.getenv("PROMETHEUS_URL")\n    if not url:\n        raise HTTPException(503,"PROMETHEUS_URL is not configured")\n    results=[]\n    try:\n        for query in req.queries:\n            results.append(query_prometheus(url,query))\n    except (ValueError,RuntimeError) as exc:\n        raise HTTPException(502,str(exc)) from exc\n    return {"source":"prometheus_http_api","results":results,"authority":"VIEW_ONLY",\n            "sri_mapping":"NOT_INFERRED; supply versioned coupling, local_overload and propagated_input explicitly"}\n\n@app.post("/v1/experiments/matched-budget")
+@app.post("/v1/telemetry/prometheus/query")
+def prometheus_queries(req:TelemetryQueryRequest):
+    if not req.queries or len(req.queries)>20:
+        raise HTTPException(422,"queries must contain between 1 and 20 PromQL expressions")
+    url=os.getenv("PROMETHEUS_URL")
+    if not url:
+        raise HTTPException(503,"PROMETHEUS_URL is not configured")
+    results=[]
+    try:
+        for query in req.queries:
+            results.append(query_prometheus(url,query))
+    except (ValueError,RuntimeError) as exc:
+        raise HTTPException(502,str(exc)) from exc
+    return {"source":"prometheus_http_api","results":results,"authority":"VIEW_ONLY",
+            "sri_mapping":"NOT_INFERRED; supply versioned coupling, local_overload and propagated_input explicitly"}
+
+@app.post("/v1/experiments/matched-budget")
 def matched_budget(req:ExperimentRequest):
     try:
         return run_matched_budget_experiment(req.weights,visible_nodes=req.visible_nodes,
