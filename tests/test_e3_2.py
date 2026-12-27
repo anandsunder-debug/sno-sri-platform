@@ -11,13 +11,16 @@ def test_ablation_matrix_is_explicit_and_complete():
 
 
 def test_generalization_graph_generators_are_connected_and_repeatable():
-    for name in ("erdos_renyi", "watts_strogatz", "barabasi_albert",
+    for name in ("path", "cycle", "grid", "erdos_renyi", "watts_strogatz", "barabasi_albert",
                  "erdos_renyi_24", "watts_strogatz_24", "barabasi_albert_24"):
         a = _graph_for_stratum(name, 20261229)
         b = _graph_for_stratum(name, 20261229)
         assert a.shape == b.shape
         assert np.array_equal(a, b)
         assert np.allclose(a, a.T)
+        edge_weights = a[np.triu_indices(a.shape[0], 1)]
+        edge_weights = edge_weights[edge_weights > 0]
+        assert np.all((edge_weights >= 0.5) & (edge_weights <= 1.5))
         assert np.linalg.matrix_rank(np.diag(a.sum(axis=1)) - a) == a.shape[0] - 1
 
 
