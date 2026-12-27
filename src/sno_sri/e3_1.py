@@ -17,31 +17,35 @@ from .benchmark import _base_edges, _graph, _canonical, _sha
 
 
 def _features(W, visible, edge):
-    """Observable graph and candidate-edge features; no hidden node labels."""
-    n = W.shape[0]
-    degree = (W > 0).sum(axis=1).astype(float)
-    m = int(np.triu(W > 0, 1).sum())
-    density = 2.0 * m / (n * (n - 1))
-    L = np.diag(W.sum(axis=1)) - W
-    eig = np.linalg.eigvalsh(L)
-    base = graph_energy(W, visible_nodes=visible)
-    node_energy = np.asarray(base["node_energy"], dtype=float)
-    visible_set = set(visible)
+    """Features from the induced visible subgraph only; hidden-hidden edges are inaccessible."""
+    visible = sorted(int(i) for i in visible)
+    local = {node: i for i, node in enumerate(visible)}
+    Wv = np.asarray(W)[np.ix_(visible, visible)]
+    nv = len(visible)
+    degree = (Wv > 0).sum(axis=1).astype(float)
+    m = int(np.triu(Wv > 0, 1).sum())
+    density = 2.0 * m / max(1, nv * (nv - 1))
+    Lv = np.diag(Wv.sum(axis=1)) - Wv
+    eig = np.linalg.eigvalsh(Lv)
+    # Regularized visible-view Laplacian proxy remains defined for disconnected views.
+    Lreg = Lv + np.eye(nv) * 1e-8
+    Lpinv = np.linalg.pinv(Lreg, hermitian=True)
+    local_energy = 0.5 * np.diag(Lpinv)
     u, v = edge
-    q = np.zeros(n)
-    q[u], q[v] = 1.0, -1.0
-    Lp = np.linalg.pinv(L, hermitian=True)
-    resistance = float(q @ Lp @ q)
-    endpoint_visible_energy = sum(node_energy[k] for k in (u, v) if k in visible_set)
-    visible_energy_mean = float(np.mean(node_energy[list(visible)]))
+    if u not in local or v not in local:
+        raise ContractError("candidate edge must have both endpoints visible")
+    lu, lv = local[u], local[v]
+    q = np.zeros(nv)
+    q[lu], q[lv] = 1.0, -1.0
+    resistance = float(q @ Lpinv @ q)
+    endpoint_energy = float(local_energy[lu] + local_energy[lv])
     return np.asarray([
         1.0, float(degree.mean()), float(degree.std()), density,
-        float(eig[1]), float(eig[-1]), visible_energy_mean,
-        endpoint_visible_energy, resistance, float(W[u, v]),
-        float(degree[u] + degree[v]), abs(u-v) / max(1, n-1),
-        float(u in visible_set) + float(v in visible_set)
+        float(eig[1]) if nv > 1 else 0.0, float(eig[-1]),
+        float(np.mean(local_energy)), endpoint_energy, resistance,
+        float(Wv[lu, lv]), float(degree[lu] + degree[lv]),
+        abs(lu-lv) / max(1, nv-1), float(nv / W.shape[0])
     ], dtype=float)
-
 
 def _dataset(repetitions, seed, budget, visibility):
     rng = np.random.default_rng(seed)
@@ -53,8 +57,12 @@ def _dataset(repetitions, seed, budget, visibility):
             nv = max(1, min(n-1, int(round(n * visibility))))
             visible = sorted(rng.choice(n, size=nv, replace=False).tolist())
             before = graph_energy(W, visible_nodes=visible)
+            visible_set = set(visible)
+            candidate_edges = [e for e in edges if e[0] in visible_set and e[1] in visible_set]
+            if not candidate_edges:
+                continue
             group_x, group_y = [], []
-            for edge in edges:
+            for edge in candidate_edges:
                 feat = _features(W, visible, edge)
                 changed = W.copy()
                 u, v = edge
@@ -161,13 +169,21 @@ def run_e3_1_benchmark(*, train_repetitions=120, test_repetitions=200,
             before = graph_energy(W, visible_nodes=visible)
             node_energy = np.asarray(before["node_energy"])
             visible_set = set(visible)
-            targeted = max(edges, key=lambda e: (
-                sum(node_energy[k] for k in e if k in visible_set), -e[0], -e[1]))
-            random_edge = edges[int(test_rng.integers(0, len(edges)))]
-            feats = np.asarray([_features(W, visible, e) for e in edges])
+            candidate_edges = [e for e in edges if e[0] in visible_set and e[1] in visible_set]
+            if not candidate_edges:
+                decision = {"strategy": "abstain", "index": None, "reason": "no_visible_edges"}
+                vals = {"no_spend": 0.0, "random": 0.0, "targeted": 0.0, "adaptive": 0.0}
+                rows.append({"family": family, "replicate": rep, "visible_nodes": visible,
+                             "budget": float(budget), "random_edge": None, "targeted_edge": None,
+                             "adaptive_edge": None, "decision": decision, "outcomes": vals})
+                fam.append(rows[-1])
+                continue
+            feats = np.asarray([_features(W, visible, e) for e in candidate_edges])
+            targeted = candidate_edges[int(np.argmax(feats[:, 7]))]
+            random_edge = candidate_edges[int(test_rng.integers(0, len(candidate_edges)))]
             means, stds = _predict(model, feats)
             decision = choose_adaptive_action(means, stds, calibration_radius, threshold)
-            adaptive_edge = edges[decision["index"]] if decision["index"] is not None else None
+            adaptive_edge = candidate_edges[decision["index"]] if decision["index"] is not None else None
 
             def outcome(edge):
                 if edge is None:
@@ -216,10 +232,11 @@ def run_e3_1_benchmark(*, train_repetitions=120, test_repetitions=200,
         "train_graphs_per_family": train_repetitions,
         "test_graphs_per_family": test_repetitions,
         "test_cases": 3 * test_repetitions,
-        "policies": ["no_spend", "random", "frozen_targeted", "adaptive_abstaining"],
+        "policies": ["no_spend", "random", "visible_endpoint_targeted", "adaptive_abstaining"],
         "budget": float(budget), "visibility_fraction": float(visibility),
         "training_seed": int(seed), "test_seed": int(seed + 101),
         "split": "graph-level train/calibration/test; disjoint seeds",
+        "information_boundary": "candidate edges and features restricted to edges with both endpoints visible; full graph energy evaluator-only",
         "calibration": "95th percentile of graph-level maximum absolute calibration residual",
         "primary_outcome": "paired adaptive minus random full-energy reduction",
         "authority": "VIEW_ONLY"
