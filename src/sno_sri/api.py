@@ -1,12 +1,16 @@
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from typing import Any
+import os
 from .sri_load import analyze_sri_load
 from .adaptive_blindness import graph_energy, edge_upgrade
 from .evidence import create_receipt
 from .errors import ContractError
+from .prometheus import scrape_prometheus
+from .experiments import run_matched_budget_experiment
 
-app=FastAPI(title="SNO-SRI Research Platform",version="0.1.0",description="Read-only research analysis. No production actuation.")
+app=FastAPI(title="SNO-SRI Research Platform",version="0.2.0",description="Read-only research analysis. No production actuation.")
 
 class SRIRequest(BaseModel):
     coupling:list[list[float]]
@@ -31,9 +35,16 @@ class UpgradeRequest(BlindnessRequest):
     b:int
     delta:float
 
+class ExperimentRequest(BaseModel):
+    weights:list[list[float]]
+    visible_nodes:list[int]
+    budget:float=0.5
+    repetitions:int=100
+    seed:int=7
+
 @app.get("/health")
 def health():
-    return {"status":"ok","version":"0.1.0","authority":"VIEW_ONLY"}
+    return {"status":"ok","version":"0.2.0","authority":"VIEW_ONLY"}
 
 @app.post("/v1/sri-load/analyze")
 def sri_load(req:SRIRequest):
@@ -62,3 +73,30 @@ def receipt(req:ReceiptRequest):
         return create_receipt(req.payload,evidence_stage=req.evidence_stage,authority="NO_AUTHORITY")
     except ValueError as exc:
         raise HTTPException(422,str(exc)) from exc
+
+@app.get("/v1/telemetry/prometheus")
+def prometheus_snapshot():
+    url=os.getenv("PROMETHEUS_URL")
+    if not url:
+        raise HTTPException(503,"PROMETHEUS_URL is not configured")
+    try:
+        return scrape_prometheus(url)
+    except (ValueError,RuntimeError) as exc:
+        raise HTTPException(502,str(exc)) from exc
+
+@app.post("/v1/experiments/matched-budget")
+def matched_budget(req:ExperimentRequest):
+    try:
+        return run_matched_budget_experiment(req.weights,visible_nodes=req.visible_nodes,
+            budget=req.budget,repetitions=req.repetitions,seed=req.seed)
+    except ContractError as exc:
+        raise HTTPException(422,str(exc)) from exc
+
+@app.get("/dashboard",response_class=HTMLResponse)
+def dashboard():
+    return HTMLResponse("""<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>SNO–SRI Control Room</title>
+<style>body{font:16px system-ui;margin:2rem auto;max-width:900px;padding:0 1rem;background:#101820;color:#eef}section{background:#1b2935;padding:1rem;border-radius:12px;margin:1rem 0}button{padding:.7rem 1rem;border:0;border-radius:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#b9c5ce}</style></head>
+<body><h1>SNO–SRI Observer Dashboard</h1><small>Read-only telemetry view · no automated actuation</small>
+<section><h2>Prometheus target</h2><p id="status">Waiting for refresh…</p><button onclick="refresh()">Refresh telemetry</button><pre id="metrics"></pre></section>
+<section><h2>API health</h2><pre id="health">Loading…</pre></section>
+<script>async function refresh(){const s=document.getElementById('status'),m=document.getElementById('metrics');try{const r=await fetch('/v1/telemetry/prometheus');const d=await r.json();if(!r.ok)throw Error(d.detail||r.status);s.textContent='Scrape successful · '+d.sample_count+' samples';m.textContent=JSON.stringify(d.samples,null,2)}catch(e){s.textContent='Telemetry unavailable: '+e.message;m.textContent='Configure PROMETHEUS_URL and ensure the Prometheus HTTP API is reachable.'}}fetch('/health').then(r=>r.json()).then(d=>document.getElementById('health').textContent=JSON.stringify(d,null,2));refresh();</script></body></html>""")
