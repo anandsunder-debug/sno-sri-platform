@@ -68,3 +68,41 @@ Submit those explicitly to `POST /v1/sri-load/analyze`. The platform intentional
 ## Dashboard and security
 
 Open `/dashboard` on the FastAPI server. It shows API health and target status. Keep Prometheus private, restrict query access, and put the dashboard behind normal authentication/network controls. All endpoints are observational; no remediation or actuation is performed.
+
+## Versioned topology snapshots
+
+Submit an explicitly reviewed topology to create a deterministic, content-addressed snapshot:
+
+```http
+POST /v1/topology/snapshots
+Content-Type: application/json
+
+{
+  "service_ids": ["api", "orders", "db"],
+  "edges": [
+    {"caller": "api", "callee": "orders", "capacity": 0.8},
+    {"caller": "orders", "callee": "db", "capacity": 0.6}
+  ],
+  "source": "architecture-review",
+  "provenance": {"review_id": "ARCH-42", "reviewer": "platform-team"},
+  "schema_version": "1.0.0",
+  "observed_at": "2026-12-27T10:00:00Z"
+}
+```
+
+The response contains the directed coupling matrix, sorted edge list, schema version,
+source/provenance, observation and creation timestamps, and a SHA-256 content digest
+(`snapshot_sha256`, `snapshot_id`). The digest is computed over canonical JSON
+excluding the digest fields, so identical inputs and timestamps yield the same digest.
+Caller-to-callee direction is retained; edges are never symmetrized.
+
+Every edge must reference declared services and carry a finite nonnegative capacity.
+Duplicate edges, self-edges, missing provenance and invalid service identifiers are
+rejected. This endpoint creates a receipt in its response; it does not persist a
+snapshot registry or retrieve prior snapshots. Store the returned JSON in your
+controlled versioned artifact store if durable history is required.
+
+Prometheus target and metric discovery are not accepted as proof of dependency
+direction. Populate edges only from an explicitly reviewed/attested source. The
+endpoint remains `VIEW_ONLY`; it does not trigger SRIload analysis or production
+changes.
