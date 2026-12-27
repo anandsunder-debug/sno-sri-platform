@@ -281,7 +281,10 @@ def run_e3_6(*, train_repetitions=80, test_repetitions=150, budget=.25, seed=202
     payload = {"protocol": {
         "id": "sno-sri.e3.6-comparative-graph-baselines.v1",
         "families": ["path", "cycle", "grid", "erdos_renyi", "watts_strogatz", "barabasi_albert"],
-        "nodes": 16, "test_repetitions_per_family": test_repetitions,
+        "nodes": 16, "train_repetitions_per_family": train_repetitions,
+        "training_graph_count": ntrain, "calibration_graph_count": ncal,
+        "calibration_radius": adaptive_radius, "training_seed": int(seed),
+        "test_repetitions_per_family": test_repetitions,
         "policies": list(policies), "budget": budget, "visibility_fraction": visibility,
         "information_boundary": "all comparator scores computed only on induced visible subgraph",
         "outcome": "evaluator-only relative full-graph energy reduction",
@@ -290,6 +293,8 @@ def run_e3_6(*, train_repetitions=80, test_repetitions=150, budget=.25, seed=202
     }, "rows": rows, "strata": strata}
     return {
         "schema": "sno-sri.e3.6-report.v1", **payload,
+        "training_graph_count": ntrain, "calibration_graph_count": ncal,
+        "calibration_radius": adaptive_radius,
         "protocol_sha256": _sha(payload["protocol"]),
         "results_sha256": _sha(rows), "report_sha256": _sha(payload),
         "environment": {"python": sys.version.split()[0], "numpy": np.__version__,
