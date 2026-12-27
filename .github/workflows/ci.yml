@@ -47,3 +47,12 @@ jobs:
           path: artifacts/e3-benchmark-report.json
           if-no-files-found: error
           retention-days: 90
+      - name: Execute Phase A baseline reproduction and diagnostics
+        run: python examples/run_phase_a_diagnostics.py
+      - name: Upload Phase A diagnostic package
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-a-diagnostics
+          path: artifacts/phase-a/
+          if-no-files-found: error
+          retention-days: 90
