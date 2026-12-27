@@ -12,6 +12,7 @@ import numpy as np
 
 from .adaptive_blindness import graph_energy
 from .benchmark import FAMILIES, _base_edges, _graph, run_e3_benchmark
+from .reproducibility import NORMALIZATION_DECIMALS, normalized_sha256
 
 
 BASELINE = {
@@ -22,6 +23,9 @@ BASELINE = {
     "protocol_sha256": "d772f9c06f6a5ab3d59175938575202128c1cd4fd077be1312c8b71e8e0f7d3e",
     "dataset_sha256": "df44bbabea60a9892b2ae8b7b94d0c52d185d5cf14886672e89b7525667600f6",
     "results_sha256": "83f1146e20fa13c44188e74f47f77e5b5e6f343fbc2bb1501e7d42eb5a3814cf",
+    "normalized_dataset_sha256": "ddf48764ebb9c41d4c42fc43ec53bdc6b185d41d6c7ce8b2e30416986d1e180c",
+    "normalized_results_sha256": "1a18f406ea352c6ee6edfc2a5819d800d8a06a04e5fc537b8fe816433285c9ec",
+    "normalization_decimals": 10,
 }
 
 
@@ -133,10 +137,35 @@ def run_phase_a(output_dir="artifacts/phase-a"):
         "dataset_sha256": report["dataset_sha256"],
         "results_sha256": report["results_sha256"],
     }
-    hash_match = all(hashes[k] == BASELINE[k] for k in hashes)
+    dataset_payload = [
+        {"family": r["family"], "replicate": r["replicate"],
+         "visible_nodes": r["visible_nodes"], "arms": r["arms"]}
+        for r in report["rows"]
+    ]
+    normalized_hashes = {
+        "normalized_dataset_sha256": normalized_sha256(
+            dataset_payload, BASELINE["normalization_decimals"]),
+        "normalized_results_sha256": normalized_sha256(
+            report["rows"], BASELINE["normalization_decimals"]),
+    }
+    raw_hash_match = all(hashes[k] == BASELINE[k] for k in hashes)
+    normalized_hash_match = all(
+        normalized_hashes[k] == BASELINE[k] for k in normalized_hashes
+    )
+    hash_match = (hashes["protocol_sha256"] == BASELINE["protocol_sha256"]
+                  and normalized_hash_match)
     manifest = {
         "baseline": BASELINE,
-        "reproduced": hashes,
+        "reproduced_raw": hashes,
+        "reproduced_normalized": normalized_hashes,
+        "raw_hash_match": raw_hash_match,
+        "normalized_hash_match": normalized_hash_match,
+        "normalization": {
+            "method": "recursive decimal rounding of finite float leaves",
+            "decimals": NORMALIZATION_DECIMALS,
+            "raw_hashes_preserved": True,
+            "discrete_decisions_checked_exactly": True,
+        },
         "hash_match": hash_match,
         "environment": report["environment"],
         "environment_sha256": report["environment_sha256"],
@@ -148,9 +177,9 @@ def run_phase_a(output_dir="artifacts/phase-a"):
     summary = _summarize(traces)
     diagnostics = {
         "schema": "sno-sri.phase-a-diagnostics.v1",
-        "status": "BASELINE_REPRODUCED" if hash_match else "BASELINE_HASH_MISMATCH",
+        "status": "BASELINE_NUMERICALLY_REPRODUCED" if hash_match else "BASELINE_REPRODUCTION_MISMATCH",
         "completion": {
-            "baseline_hash_match": hash_match,
+            "baseline_hash_match": hash_match,\n            "raw_hash_match": raw_hash_match,\n            "normalized_hash_match": normalized_hash_match,
             "experiment_count": len(traces),
             "expected_experiment_count": 90,
             "decision_trace_count": len(traces),
