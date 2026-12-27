@@ -249,3 +249,46 @@ def test_e5_gate_rejects_production_scope_and_actuation():
     assert "evaluation_scope" in result["invalid_fields"]
     assert "production_actuation" in result["invalid_fields"]
     assert result["stage_awarded"] is False
+
+
+def test_e3_benchmark_runs_three_families_with_paired_equal_budget_controls():
+    from sno_sri.benchmark import run_e3_benchmark
+    result = run_e3_benchmark(repetitions=30, seed=44, bootstrap_draws=500)
+    assert result["protocol"]["families"] == ["path", "cycle", "grid"]
+    assert len(result["rows"]) == 90
+    assert set(result["family_summaries"]) == {"path", "cycle", "grid"}
+    for row in result["rows"]:
+        arms = row["arms"]
+        assert arms["no_spend"]["budget"] == 0.0
+        assert arms["targeted_equal_budget"]["budget"] == 0.25
+        assert arms["random_equal_budget"]["budget"] == 0.25
+        assert arms["no_spend"]["full_energy_reduction"] == pytest.approx(0.0)
+    assert result["status"] == "BENCHMARK_EXECUTED_PENDING_REVIEW"
+    assert result["authority"] == "VIEW_ONLY"
+
+
+def test_e3_benchmark_is_reproducible_for_fixed_seed():
+    from sno_sri.benchmark import run_e3_benchmark
+    a = run_e3_benchmark(repetitions=30, seed=91, bootstrap_draws=500)
+    b = run_e3_benchmark(repetitions=30, seed=91, bootstrap_draws=500)
+    assert a["protocol_sha256"] == b["protocol_sha256"]
+    assert a["dataset_sha256"] == b["dataset_sha256"]
+    assert a["results_sha256"] == b["results_sha256"]
+
+
+def test_e3_benchmark_rejects_underpowered_repetition_floor():
+    from sno_sri.benchmark import run_e3_benchmark
+    from sno_sri.errors import ContractError
+    with pytest.raises(ContractError):
+        run_e3_benchmark(repetitions=29)
+
+
+def test_e3_benchmark_api_returns_report_and_rejects_small_repetition_count():
+    with TestClient(app) as client:
+        ok = client.post("/v1/benchmarks/e3/run", json={
+            "repetitions": 30, "seed": 17, "bootstrap_draws": 500})
+        bad = client.post("/v1/benchmarks/e3/run", json={"repetitions": 5})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["status"] == "BENCHMARK_EXECUTED_PENDING_REVIEW"
+    assert len(ok.json()["rows"]) == 90
+    assert bad.status_code == 422
