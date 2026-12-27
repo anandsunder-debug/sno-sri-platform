@@ -58,3 +58,8 @@ This repository is an initial reference implementation. Its tests can establish 
 ## Prometheus CI regression coverage
 
 GitHub Actions runs a Prometheus service container and exercises the live HTTP API, custom instant-vector queries, and parser regression fixtures on every main-branch push and pull request.
+
+
+## CI test record
+
+The latest verified CI result is recorded in [`docs/test-results.md`](docs/test-results.md): run #37 completed successfully with 24 passed tests and 2 non-failing warnings. See the [GitHub Actions run](https://github.com/anandsunder-debug/sno-sri-platform/actions/runs/52113770053) for the execution record.
