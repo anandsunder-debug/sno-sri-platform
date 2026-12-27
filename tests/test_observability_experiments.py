@@ -106,3 +106,54 @@ def test_prometheus_discovery_endpoints(monkeypatch):
     assert targets.json()["active_count"] == 2
     assert metrics.status_code == 200
     assert metrics.json()["metric_count"] == 3
+
+def test_topology_snapshot_is_versioned_provenance_carrying_and_deterministic():
+    payload = {
+        "service_ids": ["api", "orders", "db"],
+        "edges": [
+            {"caller": "api", "callee": "orders", "capacity": 0.8},
+            {"caller": "orders", "callee": "db", "capacity": 0.6},
+        ],
+        "source": "architecture-review",
+        "provenance": {"review_id": "ARCH-42", "reviewer": "platform-team"},
+        "schema_version": "1.0.0",
+        "observed_at": "2026-12-27T10:00:00Z",
+    }
+    with TestClient(app) as client:
+        a = client.post("/v1/topology/snapshots", json=payload)
+        b = client.post("/v1/topology/snapshots", json=payload)
+    assert a.status_code == 200, a.text
+    assert b.status_code == 200, b.text
+    result = a.json()
+    assert result["snapshot_sha256"] == b.json()["snapshot_sha256"]
+    assert result["schema"] == "sno-sri.topology-snapshot"
+    assert result["schema_version"] == "1.0.0"
+    assert result["direction"] == "caller_to_callee"
+    assert result["symmetrized"] is False
+    assert result["dependency_validation"] == "EXPLICITLY_SUPPLIED_NOT_INFERRED"
+    assert result["coupling"] == [[0.0, 0.8, 0.0], [0.0, 0.0, 0.6], [0.0, 0.0, 0.0]]
+    assert len(result["snapshot_sha256"]) == 64
+    assert result["authority"] == "VIEW_ONLY"
+
+
+def test_topology_snapshot_rejects_duplicate_or_undeclared_edges():
+    base = {"service_ids": ["api", "db"], "source": "review",
+            "provenance": {"ticket": "T-1"}}
+    with TestClient(app) as client:
+        duplicate = client.post("/v1/topology/snapshots", json={
+            **base, "edges": [
+                {"caller": "api", "callee": "db", "capacity": 1},
+                {"caller": "api", "callee": "db", "capacity": 2}]})
+        unknown = client.post("/v1/topology/snapshots", json={
+            **base, "edges": [{"caller": "api", "callee": "cache", "capacity": 1}]})
+    assert duplicate.status_code == 422
+    assert unknown.status_code == 422
+
+
+def test_topology_snapshot_requires_provenance():
+    with TestClient(app) as client:
+        response = client.post("/v1/topology/snapshots", json={
+            "service_ids": ["api", "db"],
+            "edges": [{"caller": "api", "callee": "db", "capacity": 1}],
+            "source": "manual-review", "provenance": {}})
+    assert response.status_code == 422
