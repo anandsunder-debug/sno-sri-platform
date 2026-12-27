@@ -198,12 +198,15 @@ def _comparator_scores(Wv, G, budget):
     return candidates, scores
 
 
-def run_e3_6(*, test_repetitions=150, budget=.25, seed=20261236, visibility=.6):
-    """Compare SRI-style selection with established graph-metric heuristics."""
-    if test_repetitions < 30 or budget <= 0 or not 0 < visibility < 1:
+def run_e3_6(*, train_repetitions=80, test_repetitions=150, budget=.25, seed=20261236, visibility=.6):
+    """Compare learned adaptive selection with established graph-metric heuristics."""
+    if train_repetitions < 30 or test_repetitions < 30 or budget <= 0 or not 0 < visibility < 1:
         raise ContractError("invalid E3.6 repetitions, budget or visibility")
+    _, _, training_groups = _dataset(train_repetitions, seed, budget, visibility)
+    adaptive_model, adaptive_radius, ntrain, ncal, _ = _split_fit(training_groups, seed)
     policies = ("random", "effective_resistance", "algebraic_connectivity",
-                "edge_betweenness", "endpoint_degree", "local_energy")
+                "edge_betweenness", "endpoint_degree", "local_energy",
+                "sri_adaptive_abstaining")
     rows, strata = [], {}
     for fi, family in enumerate(("path", "cycle", "grid", "erdos_renyi",
                                  "watts_strogatz", "barabasi_albert")):
@@ -239,15 +242,26 @@ def run_e3_6(*, test_repetitions=150, budget=.25, seed=20261236, visibility=.6):
             candidates, scores = _comparator_scores(Wv, Gv, budget)
             random_choice = int(rng.integers(len(candidates)))
             selected = {"random": random_choice}
-            for policy in policies[1:]:
+            for policy in policies[1:-1]:
                 selected[policy] = int(np.argmax(scores[policy]))
+            original_edges = [(visible[i], visible[j]) for i, j in candidates]
+            Xcand = np.asarray([_features(W, visible, edge) for edge in original_edges])
+            pred_mean, pred_std = _predict(adaptive_model, Xcand)
+            adaptive_lcb = pred_mean - np.maximum(adaptive_radius, 1.96 * pred_std)
+            adaptive_idx = int(np.argmax(adaptive_lcb))
+            adaptive_selected = bool(adaptive_lcb[adaptive_idx] > 0)
+            selected["sri_adaptive_abstaining"] = adaptive_idx if adaptive_selected else None
             before = graph_energy(W, visible_nodes=visible)
             outcomes = {}
             for policy, idx in selected.items():
+                if idx is None:
+                    outcomes[policy] = {"edge": None, "abstained": True,
+                                        "relative_full_energy_reduction": 0.0}
+                    continue
                 u, v = candidates[idx]
                 edge = (visible[u], visible[v])
                 outcomes[policy] = {
-                    "edge": [int(edge[0]), int(edge[1])],
+                    "edge": [int(edge[0]), int(edge[1])], "abstained": False,
                     "relative_full_energy_reduction": _outcome(W, visible, edge, budget, before)
                 }
             row = {"family": family, "replicate": rep, "visible_nodes": visible,
@@ -303,7 +317,8 @@ def main():
             json.dumps(r, indent=2, sort_keys=True, allow_nan=False)+"\n", encoding="utf-8")
         reports.append({"study": "E3.3", "status": r["status"], "sha256": r["report_sha256"]})
     if args.study in ("e3.6", "both"):
-        r = run_e3_6(test_repetitions=args.test_repetitions, seed=args.seed+6)
+        r = run_e3_6(train_repetitions=args.train_repetitions,
+                     test_repetitions=args.test_repetitions, seed=args.seed+6)
         (out / "e3.6-comparative-baselines-report.json").write_text(
             json.dumps(r, indent=2, sort_keys=True, allow_nan=False)+"\n", encoding="utf-8")
         reports.append({"study": "E3.6", "status": r["status"], "sha256": r["report_sha256"]})
