@@ -11,6 +11,7 @@ from .prometheus import scrape_prometheus, query_prometheus, discover_targets, d
 from .experiments import run_matched_budget_experiment
 from .topology import create_topology_snapshot
 from .evidence_gates import evaluate_evidence_gate
+from .benchmark import run_e3_benchmark
 
 app=FastAPI(title="SNO-SRI Research Platform",version="0.2.0",description="Read-only research analysis. No production actuation.")
 
@@ -27,6 +28,13 @@ class BlindnessRequest(BaseModel):
     sigma:float=1.0
     visible_nodes:list[int]
     stability_factor:float=1.0
+
+class E3BenchmarkRequest(BaseModel):
+    repetitions:int=30
+    budget:float=0.25
+    seed:int=20261227
+    visibility_fraction:float=0.6
+    bootstrap_draws:int=2000
 
 class EvidenceGateRequest(BaseModel):
     stage:str
@@ -81,6 +89,14 @@ def blindness(req:BlindnessRequest):
 def upgrade(req:UpgradeRequest):
     try:
         return edge_upgrade(req.weights,req.a,req.b,req.delta,sigma=req.sigma,visible_nodes=req.visible_nodes)
+    except ContractError as exc:
+        raise HTTPException(422,str(exc)) from exc
+
+@app.post("/v1/benchmarks/e3/run")
+def e3_benchmark(req:E3BenchmarkRequest):
+    try:
+        return run_e3_benchmark(repetitions=req.repetitions,budget=req.budget,seed=req.seed,
+            visibility_fraction=req.visibility_fraction,bootstrap_draws=req.bootstrap_draws)
     except ContractError as exc:
         raise HTTPException(422,str(exc)) from exc
 
