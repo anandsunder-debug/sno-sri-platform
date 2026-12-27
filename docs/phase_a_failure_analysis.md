@@ -85,3 +85,35 @@ Phase A is complete only when:
 
 Any failed or unverified item leaves Phase A incomplete. No evidence stage is
 awarded by this engineering gate.
+
+
+## Numerical reproducibility investigation and resolution
+
+Run #61 confirmed that the protocol hash, replicate seeds, visible-node sets,
+and selected edges remain stable, while raw dataset and result hashes differ.
+Artifact-level comparison of Run #53 and Run #61 found identical rows after
+recursive rounding of finite floating-point values to 10 decimal places.
+The observed maximum absolute difference was approximately 1.315e-13; the
+differences were confined to numerical outputs for cycle and grid families.
+This is consistent with low-order floating-point variation in spectral
+linear-algebra operations (pseudoinverse/eigendecomposition), not a changed
+random stream or changed discrete experiment decisions.
+
+The correction does not rewrite the frozen benchmark or its historical hashes.
+Phase A now records both raw hashes and normalized-equivalence hashes:
+- Raw protocol, dataset and result hashes remain visible and immutable.
+- Protocol hash must match exactly.
+- Replicate seeds, visibility sets, selected edges, row order and budget
+  declarations are checked exactly by decision-trace reconstruction.
+- Finite float leaves in dataset/results are recursively rounded to 10
+  decimal places for the separate normalized SHA-256 comparison.
+- The normalized reference hashes are pinned to the archived Run #53 artifact.
+
+The 10-decimal normalization is a declared equivalence convention, not a
+claim that all numerical outputs are physically accurate to that precision.
+The raw values are retained in the report and trace artifacts. The original
+benchmark implementation and benchmark semantics remain unchanged.
+
+A normalized hash match is computational reproducibility under this
+normalization convention. It does not award E3, establish a held-out set,
+provide independent replication, or validate causal mechanisms.
