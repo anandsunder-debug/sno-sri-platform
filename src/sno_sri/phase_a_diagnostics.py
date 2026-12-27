@@ -179,7 +179,9 @@ def run_phase_a(output_dir="artifacts/phase-a"):
         "schema": "sno-sri.phase-a-diagnostics.v1",
         "status": "BASELINE_NUMERICALLY_REPRODUCED" if hash_match else "BASELINE_REPRODUCTION_MISMATCH",
         "completion": {
-            "baseline_hash_match": hash_match,\n            "raw_hash_match": raw_hash_match,\n            "normalized_hash_match": normalized_hash_match,
+            "baseline_hash_match": hash_match,
+            "raw_hash_match": raw_hash_match,
+            "normalized_hash_match": normalized_hash_match,
             "experiment_count": len(traces),
             "expected_experiment_count": 90,
             "decision_trace_count": len(traces),
